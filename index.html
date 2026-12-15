@@ -1187,6 +1187,9 @@ h1,h2,h3,.hdr h2,.title,.sec,.verdict,.win-title,.handoff h2,.fb-title,.deck-txt
 .ghwin{font-size:24px;font-weight:900;color:#C6E05C;text-align:center}
 .ghpz{display:flex;align-items:center;gap:12px;border-radius:14px;background:#2A2C31;border:1.5px solid #4A4D55;color:var(--CR);font:inherit;padding:14px;text-align:right;cursor:pointer;width:100%}
 .ghpz.on{border:2px solid #C6E05C}.ghpz b{display:block;font-size:16px}.ghpz small{display:block;font-size:12px;color:#B9B3A6}.ghpn{flex:none;width:48px;height:48px;border-radius:12px;background:#B5D334;color:#1B2A4A;font-size:18px;font-weight:900;display:flex;align-items:center;justify-content:center}
+.hs2{align-items:flex-start}.hs2 span strong{display:block;font-size:15px;font-weight:800;margin-bottom:2px}.how3{display:grid;grid-template-columns:repeat(3,1fr);margin-bottom:12px}
+.lvr{display:flex;align-items:center;gap:8px;margin:6px 0}.lvr .qtag{flex:none;min-width:52px;text-align:center}
+.hgold{display:inline-block;background:var(--GD);color:var(--NB);border-radius:6px;padding:0 6px;font-weight:800}
 </style>
 </head>
 <body>
@@ -1211,7 +1214,7 @@ h1,h2,h3,.hdr h2,.title,.sec,.verdict,.win-title,.handoff h2,.fb-title,.deck-txt
       <button class="hbig" onclick="newGame()"><span class="t">لعبة جديدة</span><span class="i" data-ic="play"></span></button>
       <button class="hbig on2" onclick="show('online')"><span class="t">العب أونلاين</span><span class="i" data-ic="wifi"></span></button>
       <div class="h3row">
-        <button class="c1" onclick="show('cards')"><span data-ic="cards"></span>الكروت</button>
+        <button class="c1" onclick="CARDS_FROM='home';show('cards')"><span data-ic="cards"></span>الكروت</button>
         <button class="c2" onclick="show('howto')"><span data-ic="book"></span>طريقة اللعب</button>
         <button class="c3" onclick="show('settings')"><span data-ic="gear"></span>الإعدادات</button>
       </div>
@@ -1287,7 +1290,7 @@ h1,h2,h3,.hdr h2,.title,.sec,.verdict,.win-title,.handoff h2,.fb-title,.deck-txt
   </section>
 
   <section class="screen" id="s-cards">
-    <div class="hdr"><h2>الكروت</h2><button class="icon-btn" onclick="show('home')" aria-label="رجوع" data-ic="back"></button></div>
+    <div class="hdr"><h2>الكروت</h2><button class="icon-btn" onclick="show(CARDS_FROM)" aria-label="رجوع" data-ic="back"></button></div>
     <div id="cards-body"></div>
   </section>
 
@@ -3001,7 +3004,7 @@ function openSnatch(){
   }, 'اللي معاه كارت «اقتناص الفرصة» بس هو اللي يقدر.');
 }
 function beginHandQ(){ startQS(makeQS(QS.q,{limit:DB.game.timer,level:T.level,shown:QS.q.who?1:0})); T.phase='answer'; save(); renderPlay(); }
-function useRetry(){
+function useRetry(){ if(blocked()) return;
   const p=cur();
   if(T.mode!=='normal' || !QS || !QS.answered || QS.ok || !p.hand.includes('retry') || isFrozen(p)) return;
   payFor(p,'retry'); p.wrong=Math.max(0,p.wrong-1);
@@ -3131,6 +3134,7 @@ function startObstacle(){
   startCh(p.id);
 }
 function afterCh(){
+  if(blocked()) return; if(T.phase!=='chResult') return;
   const ch=T.ch;
   if(ch && ch.ctx==='obst'){ const p=cur(); if(p.obst && p.obst.length) T={phase:'obst'}; else toDraw(); save(); renderPlay(); window.scrollTo(0,0); return; }
   endTurn();
@@ -3248,10 +3252,13 @@ function runStep(){
   if(sp && sp.bot && ch.refusable && st.pid===ch.target && !ch.refAsked){ ch.refAsked=true; if(Math.random()<0.5){ refuseCh(); return; } }
   const needHand = sp && !sp.bot && st.pid!==ch.lastPid && (st.private || st.pid!==ch.drawer);
   if(needHand){ T.sub='handoff'; renderPlay(); window.scrollTo(0,0); }
-  else beginStep();
+  else { BS_INT++; try{ beginStep(); } finally{ BS_INT--; } }
 }
+let BS_INT=0;
 function beginStep(){
-  const ch=T.ch, st=ch.steps[ch.idx]; T.sub='do';
+  /* 15-12: زرار «دورك في التحدي» للاعب اللي عليه الدور بس */
+  if(T.phase!=='ch' || !T.ch) return; if(!BS_INT && !AUTO && (T.sub!=='handoff' || blocked())) return;
+  const ch=T.ch, st=ch.steps[ch.idx]; if(!st) return; T.sub='do';
   if(isPid(st.pid)) ch.lastPid=st.pid;
   if(st.kind==='q') startQS(makeQS(st.q,{limit:st.limit||DB.game.timer||30,reverse:!!st.reverse,hideAfter:st.hideAfter||0,level:ch.L}));
   else { QS=null; stopTimer(); }
@@ -4020,7 +4027,7 @@ R.store = () => {
 function togglePack(id){ const i=DB.unlocked.indexOf(id); if(i>=0) DB.unlocked.splice(i,1); else DB.unlocked.push(id); save(); R.store(); toast(i>=0?'اتقفل':'اتفتح للتجربة'); }
 
 /* ================== الإعدادات ================== */
-let SET_FROM='home', HOW_FROM='home';
+let SET_FROM='home', HOW_FROM='home', CARDS_FROM='home';
 /* 14-12: الإعدادات اللي جوه «أكتر» ما تتقفلش لما اللاعب يختار إعداد. بتتقفل لما هو يقفلها */
 const DOPEN={};
 function settingsBack(){ show(SET_FROM==='play'&&DB.game?'play':'home'); SET_FROM='home'; }
@@ -4072,9 +4079,25 @@ function confirmReset(){
 }
 
 /* ================== طريقة اللعب ================== */
+/* 15-12: شاشة «طريقة اللعب» متقسمة لـ 3 أجزاء (العينة المعتمدة 15-12) */
+let HOW_TAB='base';
+const HOW_ITEMS=[
+  ['base','#E3A92B','الهدف','اللي معاه أكتر نقط في الآخر هو اللي يكسب. لو اتعادلوا: الأكتر نجوم، وبعدين الأكتر إجابات صح.'],
+  ['base','#1F6F6A','الجولات','في كل جولة كل لاعب بياخد دور.'+'<span class="lvr"><span class="qtag easy">سهل</span>الجولة الأولى</span><span class="lvr"><span class="qtag mid">متوسط</span>الجولة التانية</span><span class="lvr"><span class="qtag hard">صعب</span>الجولة التالتة</span>'+'وبعدين بتلف من الأول.'],
+  ['base','#8DB8D8','السؤال','الكارت يتقلب ويطلعلك سؤال. فيه اختيارات، وكتابة، ومين المختلف، وكشف الغلط، وخمّن من الصورة، ورتّبهم، ووصّل، وأنواع تانية.'],
+  ['base','#F4E7C9','المكسب','<span class="lvr"><span class="qtag easy">سهل</span>1 نقطة و3 نجوم</span><span class="lvr"><span class="qtag mid">متوسط</span>2 نقطة و5 نجوم</span><span class="lvr"><span class="qtag hard">صعب</span>3 نقط و10 نجوم</span>'+'الغلط ملوش حاجة.'],
+  ['cards','#D9773A','كروت القوة','بعد دورك تقدر تشتري كارت بالنجوم:'+'<span class="lvr"><span class="qtag" style="background:#1F6F6A;color:#fff">الفرصة</span>5 نجوم</span><span class="lvr"><span class="qtag" style="background:#8DB8D8;color:#1B2A4A">الدفاع</span>10 نجوم</span><span class="lvr"><span class="qtag" style="background:#7A4A6E;color:#F4E7C9">الهجوم</span>20 نجمة</span>'+'الكارت بيطلع عشوائي، وتستخدم كارت واحد بس في الدور.'],
+  ['cards','#E3A92B','كروت التحدي','لو معاك <span class="hgold">10 نقط</span> تقدر تتحدى كل 3 أو 5 أدوار. التحدي بالنقط:'+'<span class="lvr"><span class="qtag easy">سهل</span>1 نقطة</span><span class="lvr"><span class="qtag mid">متوسط</span>2 نقطة</span><span class="lvr"><span class="qtag hard">صعب</span>3 نقط</span>'+'فيه مواجهة ضد لاعب، وجماعي للكل، وعقبة تحطها على لاعب، ومحتاجة <span class="hgold">20 نقطة</span>.'],
+  ['cards','#8DB8D8','بدون كلام','كارت مواجهة بيتلعب أونلاين، ولازم تكونوا قاعدين مع بعض عشان فيه واحد بيشرح للكل من غير كلام.'],
+  ['online','#D9773A','كارت السرعة (أونلاين)','كل 5 جولات. أسرع واحد يدوس هو اللي يجاوب. صح: 10 نقط و10 نجوم، أو كارت قوة وكارت تحدي. غلط: يخسر 5 نقط و5 نجوم.'],
+  ['online','#C6E05C','كارت الشبح (أونلاين، 3 لاعبين أو أكتر)','بعد كارت السرعة. واحد فيكم هو الشبح ومش عارف الحاجة. 3 لفات كل واحد يكتب كلمة، وبعدين تصويت.']];
+function howSet(t){ HOW_TAB=t; sfx('tap'); R.howto(); }
 R.howto = () => {
-  const st=[['#E3A92B','كل دور تختار مستوى: سهل أو متوسط أو صعب.'],['#1F6F6A','الكارت يتقلب ويطلعلك سؤال واحد.'],['#8DB8D8','الإجابة الصح بتجيب نقاط ونجوم.'],['#F4E7C9','بالنجوم تشتري كروت قوة تساعدك.'],['#D9773A','كل كام دور ينفع تتحدى لاعب تاني.'],['#E3A92B','الفايز صاحب أعلى نقاط في الآخر.']];
-  $('#howto-body').innerHTML = `<div class="how2">${st.map((x,i)=>`<div class="hstep"><b style="background:${x[0]};${x[0]==='#1F6F6A'?'color:#fff':''}">${i+1}</b><span>${x[1]}</span></div>`).join('')}</div>`;
+  const tabs=[['base','الأساسيات'],['cards','الكروت'],['online','الأونلاين']];
+  const its=HOW_ITEMS.filter(x=>x[0]===HOW_TAB);
+  const card=(x,i)=>`<div class="hstep hs2"><b style="background:${x[1]};${x[1]==='#1F6F6A'?'color:#fff':''}">${i+1}</b><span><strong>${x[2]}</strong>${x[3]}</span></div>`;
+  const gal=`<button class="btn light" style="margin-top:12px;width:100%" onclick="CARDS_FROM='howto';show('cards')">${ic('cards')} شوف كل الكروت ووظيفتها</button>`;
+  $('#howto-body').innerHTML=`<div class="ctabs how3">${tabs.map(([k,n])=>`<button class="${HOW_TAB===k?'on':''}" onclick="howSet('${k}')">${n}</button>`).join('')}</div><div class="how2">${its.map(card).join('')}</div>${HOW_TAB==='cards'?gal:''}`;
 };
 
 /* ================== احتفال ================== */
